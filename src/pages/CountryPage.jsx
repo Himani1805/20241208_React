@@ -1,31 +1,28 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import axios from "axios";
+import { getCountryByName } from "../services/countriesApi";
 
 const CountryPage = () => {
   const { countryName } = useParams();
   const [country, setCountry] = useState(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let alive = true;
     async function load() {
+      setLoading(true);
       setCountry(null);
       setError("");
       try {
-        const res = await axios.get(
-          `https://restcountries.com/v3.1/name/${encodeURIComponent(countryName)}?fullText=true`
-        );
-        if (alive) setCountry(res.data?.[0] || null);
-      } catch {
-        try {
-          const res = await axios.get(
-            `https://restcountries.com/v3.1/name/${encodeURIComponent(countryName)}`
-          );
-          if (alive) setCountry(res.data?.[0] || null);
-        } catch (err) {
-          if (alive) setError(err?.response?.data?.message || "Country not found");
-        }
+        const data = await getCountryByName(countryName);
+        if (!alive) return;
+        if (!data) setError("Country not found");
+        else setCountry(data);
+      } catch (err) {
+        if (alive) setError(err?.message || "Country not found");
+      } finally {
+        if (alive) setLoading(false);
       }
     }
     load();
@@ -34,58 +31,77 @@ const CountryPage = () => {
     };
   }, [countryName]);
 
-  if (error) {
+  if (loading) return <p className="status-box">Loading...</p>;
+
+  if (error || !country) {
     return (
       <div className="details">
-        <p className="status error">{error}</p>
-        <Link to="/">Go Back</Link>
+        <div className="status-box error">
+          <p>{error || "Country not found"}</p>
+          <Link to="/">Go back</Link>
+        </div>
       </div>
     );
   }
 
-  if (!country) return <p className="status">Loading...</p>;
-
-  const { name, flags, population, region, capital, subregion, currencies, languages, borders } =
+  const { name, flags, population, region, capital, subregion, currencies, languages, borders, area } =
     country;
   const currencyName = currencies ? Object.values(currencies)[0]?.name : "N/A";
   const languageNames = languages ? Object.values(languages).join(", ") : "N/A";
   const capitalLabel = Array.isArray(capital) ? capital.join(", ") : capital || "N/A";
+  const native =
+    Object.values(name.nativeName || {})[0]?.common ||
+    Object.values(name.nativeName || {})[0]?.official ||
+    "N/A";
 
   return (
-    <div className="details">
-      <img
-        className="details-flag"
-        src={flags?.png || flags?.svg}
-        alt={name?.common}
-      />
-      <h1>{name.common}</h1>
-      <p>
-        <strong>Native name:</strong>{" "}
-        {Object.values(name.nativeName || {})[0]?.common || "N/A"}
-      </p>
-      <p>
-        <strong>Population:</strong> {(population || 0).toLocaleString()}
-      </p>
-      <p>
-        <strong>Region:</strong> {region || "N/A"}
-      </p>
-      <p>
-        <strong>Sub Region:</strong> {subregion || "N/A"}
-      </p>
-      <p>
-        <strong>Capital:</strong> {capitalLabel}
-      </p>
-      <p>
-        <strong>Currency:</strong> {currencyName}
-      </p>
-      <p>
-        <strong>Languages:</strong> {languageNames}
-      </p>
-      <p>
-        <strong>Border Countries:</strong> {borders ? borders.join(", ") : "N/A"}
-      </p>
-      <Link to="/">Go Back</Link>
-    </div>
+    <main className="details">
+      <Link className="back-link" to="/">
+        ← Back to all countries
+      </Link>
+      <div className="details-card">
+        <img className="details-flag" src={flags?.png || flags?.svg} alt={name?.common} />
+        <div>
+          <p className="eyebrow">{region || "World"}</p>
+          <h1>{name.common}</h1>
+          <p className="official">{name.official}</p>
+          <div className="details-grid">
+            <div>
+              <span>Native name</span>
+              <strong>{native}</strong>
+            </div>
+            <div>
+              <span>Population</span>
+              <strong>{(population || 0).toLocaleString()}</strong>
+            </div>
+            <div>
+              <span>Subregion</span>
+              <strong>{subregion || "N/A"}</strong>
+            </div>
+            <div>
+              <span>Capital</span>
+              <strong>{capitalLabel}</strong>
+            </div>
+            <div>
+              <span>Currency</span>
+              <strong>{currencyName}</strong>
+            </div>
+            <div>
+              <span>Languages</span>
+              <strong>{languageNames}</strong>
+            </div>
+            <div>
+              <span>Area</span>
+              <strong>{area ? `${area.toLocaleString()} km²` : "N/A"}</strong>
+            </div>
+            <div>
+              <span>Borders</span>
+              <strong>{borders?.length ? borders.join(", ") : "None"}</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
   );
 };
 

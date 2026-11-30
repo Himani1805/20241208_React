@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import axios from "axios";
 import Card from "../components/Card";
-
-const ALL_URL =
-  "https://restcountries.com/v3.1/all?fields=name,flags,population,region,capital,cca3";
+import { getAllCountries } from "../services/countriesApi";
 
 const Home = () => {
   const [countries, setCountries] = useState([]);
   const [region, setRegion] = useState("");
-  const [sortBy, setSortBy] = useState("");
+  const [sortBy, setSortBy] = useState("name");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -19,12 +16,12 @@ const Home = () => {
       setLoading(true);
       setError("");
       try {
-        const res = await axios.get(ALL_URL);
-        if (alive) setCountries(Array.isArray(res.data) ? res.data : []);
+        const data = await getAllCountries();
+        if (alive) setCountries(data);
       } catch (err) {
         if (alive) {
           setCountries([]);
-          setError(err?.response?.data?.message || "Failed to load countries");
+          setError(err?.message || "Failed to load countries");
         }
       } finally {
         if (alive) setLoading(false);
@@ -58,7 +55,7 @@ const Home = () => {
 
     if (sortBy === "population") {
       list = [...list].sort((a, b) => (b.population || 0) - (a.population || 0));
-    } else if (sortBy === "name") {
+    } else {
       list = [...list].sort((a, b) =>
         String(a.name?.common || "").localeCompare(String(b.name?.common || ""))
       );
@@ -67,43 +64,87 @@ const Home = () => {
   }, [countries, region, sortBy, search]);
 
   return (
-    <div className="home">
-      <div className="controls">
+    <main className="home">
+      <section className="hero">
+        <p className="eyebrow">Explore the world</p>
+        <h2>Find any country in seconds</h2>
+        <p className="hero-copy">
+          Search, filter by region, and sort by population — clean cards with flags and key facts.
+        </p>
+      </section>
+
+      <section className="controls-panel">
         <input
           className="search"
           type="search"
           placeholder="Search country..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          aria-label="Search country"
         />
-        <select value={region} onChange={(e) => setRegion(e.target.value)}>
-          <option value="">Filter by Region</option>
+        <select value={region} onChange={(e) => setRegion(e.target.value)} aria-label="Filter by region">
+          <option value="">All regions</option>
           {regions.map((r) => (
             <option key={r} value={r}>
               {r}
             </option>
           ))}
         </select>
-        <button type="button" onClick={() => setSortBy("population")}>
-          Sort by Population
-        </button>
-        <button type="button" onClick={() => setSortBy("name")}>
-          Sort by Name
-        </button>
+        <div className="sort-group">
+          <button
+            type="button"
+            className={sortBy === "name" ? "active" : ""}
+            onClick={() => setSortBy("name")}
+          >
+            Name
+          </button>
+          <button
+            type="button"
+            className={sortBy === "population" ? "active" : ""}
+            onClick={() => setSortBy("population")}
+          >
+            Population
+          </button>
+        </div>
+      </section>
+
+      <div className="meta-row">
+        {!loading && !error && (
+          <p>
+            Showing <strong>{filteredCountries.length}</strong> of {countries.length} countries
+          </p>
+        )}
       </div>
 
-      {loading && <p className="status">Loading countries...</p>}
-      {!loading && error && <p className="status error">{error}</p>}
-      {!loading && !error && filteredCountries.length === 0 && (
-        <p className="status">No countries found.</p>
+      {loading && (
+        <div className="grid">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="card skeleton" />
+          ))}
+        </div>
       )}
 
-      <div className="grid">
-        {filteredCountries.map((country) => (
-          <Card key={country.cca3 || country.name.common} country={country} />
-        ))}
-      </div>
-    </div>
+      {!loading && error && (
+        <div className="status-box error">
+          <p>{error}</p>
+          <button type="button" onClick={() => window.location.reload()}>
+            Retry
+          </button>
+        </div>
+      )}
+
+      {!loading && !error && filteredCountries.length === 0 && (
+        <div className="status-box">No countries match your filters.</div>
+      )}
+
+      {!loading && !error && (
+        <div className="grid">
+          {filteredCountries.map((country) => (
+            <Card key={country.cca3 || country.name.common} country={country} />
+          ))}
+        </div>
+      )}
+    </main>
   );
 };
 
