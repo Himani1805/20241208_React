@@ -141,9 +141,9 @@ img {
 
 .hero h2 {
   margin: 0;
-  font-size: clamp(1.7rem, 4vw, 2.6rem);
+  font-size: clamp(1.35rem, 3.6vw, 2.4rem);
   letter-spacing: -0.03em;
-  max-width: 14ch;
+  white-space: nowrap;
 }
 
 .hero-copy {
